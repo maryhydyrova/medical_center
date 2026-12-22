@@ -1,0 +1,134 @@
+{% extends 'patients/base.html' %}
+
+{% block content %}
+<div class="print-only-header mb-3">
+    <h4>Медицинский центр — Официальный реестр пациентов</h4>
+    <p class="small text-muted">Сформировал: {{ user.username }} ({% if user.is_staff %}Администратор{% else %}Пользователь{% endif %})</p>
+    <hr>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h3>{{ title }}</h3>
+    <div class="d-flex gap-2 flex-wrap no-print">
+        <button onclick="window.print()" class="btn btn-outline-dark">
+            [ Печать ]
+        </button>
+        <a href="{% url 'export_excel' %}?filter={{ filter_type }}&age={{ age_limit }}&diagnosis={{ target_diagnosis }}" class="btn btn-outline-success">
+            [ Скачать Excel (.xlsx) ]
+        </a>
+        <a href="{% url 'export_word' %}?filter={{ filter_type }}&age={{ age_limit }}&diagnosis={{ target_diagnosis }}" class="btn btn-outline-primary">
+            [ Скачать Word (.docx) ]
+        </a>
+        {% if user.is_staff %}
+            <a href="{% url 'add_patient' %}" class="btn btn-success">+ Добавить пациента</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3 shadow-sm">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col-sm-3"><strong>Всего в выборке:</strong> {{ stats.total }} чел.</div>
+            <div class="col-sm-3"><strong>Иногородних:</strong> {{ stats.non_local }} чел.</div>
+            <div class="col-sm-3"><strong>Средний возраст:</strong> {{ stats.avg_age }} лет</div>
+            <div class="col-sm-3"><strong>Макс. возраст:</strong> {{ stats.max_age }} лет</div>
+        </div>
+    </div>
+</div>
+
+{% if user.is_staff %}
+<div class="card mb-3 shadow-sm border-success no-print">
+    <div class="card-body py-2">
+        <form action="{% url 'import_excel' %}" method="post" enctype="multipart/form-data" class="row g-2 align-items-center">
+            {% csrf_token %}
+            <div class="col-auto">
+                <span class="fw-bold text-success">Импорт из Excel (.xlsx):</span>
+            </div>
+            <div class="col-auto">
+                <input type="file" name="excel_file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-success">Загрузить в базу</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card mb-4 shadow-sm no-print">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label fw-bold">Быстрый выбор списка:</label><br>
+                <a href="{% url 'patient_list' %}" class="btn btn-outline-primary me-2 {% if filter_type == 'all' %}active{% endif %}">
+                    [ Все пациенты ]
+                </a>
+                <a href="?filter=non_local" class="btn btn-outline-primary {% if filter_type == 'non_local' %}active{% endif %}">
+                    [ Иногородние (не Минск) ]
+                </a>
+            </div>
+            <div class="col-md-7">
+                <form method="get" class="row g-2 align-items-end">
+                    <input type="hidden" name="filter" value="age_diagnosis">
+                    <div class="col-sm-4">
+                        <label class="form-label">Возраст старше (лет):</label>
+                        <input type="number" name="age" class="form-control" value="{{ age_limit }}" required>
+                    </div>
+                    <div class="col-sm-5">
+                        <label class="form-label">Диагноз:</label>
+                        <input type="text" name="diagnosis" class="form-control" value="{{ target_diagnosis }}" required>
+                    </div>
+                    <div class="col-sm-3">
+                        <button type="submit" class="btn btn-primary w-100">Найти</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped table-hover mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>№</th>
+                    <th>Ф.И.О. пациента</th>
+                    <th>Пол</th>
+                    <th>Дата рождения</th>
+                    <th>Возраст</th>
+                    <th>Город</th>
+                    <th>Телефон</th>
+                    <th>Диагноз</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for patient in patients %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ patient.full_name }}</td>
+                    <td>{{ patient.gender }}</td>
+                    <td>{{ patient.dob|date:"d.m.Y" }}</td>
+                    <td>{{ patient.calculate_age }}</td>
+                    <td>{{ patient.city }}</td>
+                    <td>
+                        {% if user.is_staff %}
+                            {{ patient.phone }}
+                        {% else %}
+                            {{ patient.get_masked_phone }}
+                        {% endif %}
+                    </td>
+                    <td>{{ patient.diagnosis }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">
+                        Нет пациентов, удовлетворяющих условиям.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
